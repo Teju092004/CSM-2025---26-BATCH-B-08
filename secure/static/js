@@ -1,0 +1,11 @@
+const ctx=document.getElementById("chart")
+
+new Chart(ctx,{
+type:"pie",
+data:{
+labels:["Original","Copied"],
+datasets:[{
+data:[19,5]
+}]
+}
+})

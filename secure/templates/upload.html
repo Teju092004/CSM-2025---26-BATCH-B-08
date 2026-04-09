@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}Upload Video — VCDS{% endblock %}
+{% block extra_head %}
+<style>
+  .upload-page { max-width: 720px; margin: 0 auto; }
+  .upload-progress { display: none; margin-top: 16px; }
+  .upload-progress.show { display: block; }
+  .upload-stages { display: flex; gap: 0; margin-top: 24px; }
+  .stage { flex: 1; text-align: center; padding: 14px 8px; position: relative; }
+  .stage:not(:last-child)::after { content: ''; position: absolute; right: 0; top: 28px; width: 1px; height: 24px; background: var(--border); }
+  .stage-icon { width: 40px; height: 40px; border-radius: 12px; background: var(--bg-3); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; margin: 0 auto 8px; font-size: 16px; color: var(--text-dim); transition: all 0.3s; }
+  .stage.active .stage-icon { background: var(--accent-glow); border-color: var(--accent); color: var(--accent); }
+  .stage.done .stage-icon { background: var(--green-bg); border-color: rgba(16,185,129,0.3); color: var(--green); }
+  .stage-label { font-size: 11px; color: var(--text-muted); }
+  .file-preview { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; align-items: center; gap: 14px; margin-top: 16px; display: none; }
+  .file-preview.show { display: flex; }
+  .file-preview-icon { width: 44px; height: 44px; background: var(--accent-glow); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--accent); font-size: 20px; flex-shrink: 0; }
+  .file-preview-info { flex: 1; }
+  .file-preview-name { font-weight: 600; font-size: 15px; color: var(--text); }
+  .file-preview-sze { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .file-preview-remove { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 18px; transition: color 0.2s; }
+  .file-preview-remove:hover { color: var(--red); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-wrapper">
+  <div class="container content-area">
+    <div class="upload-page">
+      <div class="page-header">
+        <a href="{{ url_for('user_dashboard') }}" class="btn btn-outline btn-sm" style="margin-bottom:16px;"><i class="fas fa-arrow-left"></i> Back</a>
+        <h1>Upload Video</h1>
+        <p>Your video will be analyzed and compared against existing content using encrypted feature matching.</p>
+      </div>
+
+      <div class="card fade-in">
+        <form method="POST" action="{{ url_for('upload_video') }}" enctype="multipart/form-data" id="uploadForm">
+          <!-- Drop zone -->
+          <div class="drop-zone" id="dropZone" onclick="document.getElementById('videoInput').click()">
+            <input type="file" name="video" id="videoInput" accept=".mp4,.avi,.mov,.mkv,.webm,.flv,.wmv" style="display:none;" onchange="handleFile(this)"/>
+            <div class="drop-icon"><i class="fas fa-cloud-upload-alt"></i></div>
+            <div class="drop-text">Drop your video here or click to browse</div>
+            <div class="drop-sub">Maximum file size: 500 MB</div>
+            <div class="drop-formats">
+              <span class="format-tag">MP4</span>
+              <span class="format-tag">AVI</span>
+              <span class="format-tag">MOV</span>
+              <span class="format-tag">MKV</span>
+              <span class="format-tag">WEBM</span>
+              <span class="format-tag">FLV</span>
+              <span class="format-tag">WMV</span>
+            </div>
+          </div>
+
+          <!-- File preview -->
+          <div class="file-preview" id="filePreview">
+            <div class="file-preview-icon"><i class="fas fa-film"></i></div>
+            <div class="file-preview-info">
+              <div class="file-preview-name" id="previewName"></div>
+              <div class="file-preview-size" id="previewSize"></div>
+            </div>
+            <button type="button" class="file-preview-remove" onclick="clearFile()"><i class="fas fa-times"></i></button>
+          </div>
+
+          <hr class="divider"/>
+
+          <div class="form-group">
+            <label class="form-label">Description <span style="color:var(--text-dim);font-weight:400;">(optional)</span></label>
+            <textarea name="description" class="form-control textarea" placeholder="Add a brief description of your video content…" maxlength="500"></textarea>
+          </div>
+
+          <!-- Info panel -->
+          <div style="background:var(--bg-2);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:20px;">
+            <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:10px;display:flex;align-items:center;gap:8px;"><i class="fas fa-info-circle" style="color:var(--accent);"></i> What happens when you upload?</div>
+            <div style="display:grid;gap:8px;">
+              {% for step, desc in [('Frame Sampling', '5–10 representative frames are extracted from your video'), ('CNN Analysis', 'A deep CNN extracts a 128-dimensional visual feature vector'), ('Homomorphic Encryption', 'Your feature vector is encrypted before cloud comparison'), ('Copy Detection', 'Encrypted similarity search runs against all indexed videos'), ('Ownership Check', 'If a match is found, uploader identity prevents false positives')] %}
+              <div style="display:flex;align-items:center;gap:10px;font-size:13px;">
+                <div style="width:22px;height:22px;border-radius:6px;background:var(--accent-glow);border:1px solid rgba(79,156,249,0.2);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:10px;color:var(--accent);font-weight:700;">{{ loop.index }}</div>
+                <div><strong style="color:var(--text);">{{ step }}: </strong><span style="color:var(--text-muted);">{{ desc }}</span></div>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary w-full" style="justify-content:center;" id="submitBtn" disabled>
+            <i class="fas fa-upload"></i> Upload & Analyze
+          </button>
+        </form>
+
+        <!-- Upload progress (shown during submit) -->
+        <div class="upload-progress" id="progressArea">
+          <div class="upload-stages">
+            {% for stage, icon in [('Uploading', 'fa-cloud-upload-alt'), ('Sampling', 'fa-film'), ('Extracting', 'fa-brain'), ('Encrypting', 'fa-lock'), ('Matching', 'fa-search')] %}
+            <div class="stage" id="stage{{ loop.index }}">
+              <div class="stage-icon"><i class="fas {{ icon }}"></i></div>
+              <div class="stage-label">{{ stage }}</div>
+            </div>
+            {% endfor %}
+          </div>
+          <div class="progress mt-16">
+            <div class="progress-bar" id="progBar" style="width:0%"></div>
+          </div>
+          <p style="text-align:center;font-size:13px;color:var(--text-muted);margin-top:10px;" id="progText">Preparing upload…</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  const dz = document.getElementById('dropZone');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault(); dz.classList.remove('dragover');
+    const f = e.dataTransfer.files[0];
+    if (f) { document.getElementById('videoInput').files = e.dataTransfer.files; handleFile(document.getElementById('videoInput')); }
+  });
+
+  function handleFile(input) {
+    const f = input.files[0];
+    if (!f) return;
+    document.getElementById('previewName').textContent = f.name;
+    document.getElementById('previewSize').textContent = (f.size / 1048576).toFixed(1) + ' MB  ·  ' + f.type;
+    document.getElementById('filePreview').classList.add('show');
+    document.getElementById('submitBtn').disabled = false;
+  }
+
+  function clearFile() {
+    document.getElementById('videoInput').value = '';
+    document.getElementById('filePreview').classList.remove('show');
+    document.getElementById('submitBtn').disabled = true;
+  }
+
+  document.getElementById('uploadForm').addEventListener('submit', function() {
+    document.getElementById('progressArea').classList.add('show');
+    let pct = 0;
+    const steps = [
+      [1, 20, 'Uploading video…'],
+      [2, 40, 'Sampling frames…'],
+      [3, 60, 'Extracting CNN features…'],
+      [4, 80, 'Applying homomorphic encryption…'],
+      [5, 95, 'Running similarity matching…'],
+    ];
+    let si = 0;
+    const iv = setInterval(() => {
+      if (si < steps.length) {
+        const [stageN, target, msg] = steps[si];
+        document.getElementById('stage' + stageN).classList.add('active');
+        document.getElementById('progBar').style.width = target + '%';
+        document.getElementById('progText').textContent = msg;
+        if (si > 0) document.getElementById('stage' + steps[si-1][0]).classList.remove('active');
+        if (si > 0) document.getElementById('stage' + steps[si-1][0]).classList.add('done');
+        si++;
+      } else {
+        clearInterval(iv);
+      }
+    }, 600);
+  });
+</script>
+{% endblock %}

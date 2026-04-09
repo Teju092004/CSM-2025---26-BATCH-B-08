@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}{{ video.original_name }} — VCDS{% endblock %}
+{% block content %}
+<div class="page-wrapper">
+  <div class="container content-area">
+    <a href="{{ url_for('user_dashboard') }}" class="btn btn-outline btn-sm" style="margin-bottom:20px;"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:24px;align-items:start;">
+      <!-- Main info -->
+      <div>
+        <div class="card fade-in" style="margin-bottom:20px;">
+          <div class="card-header">
+            <div>
+              <div class="card-title" style="font-size:18px;">{{ video.original_name }}</div>
+              <div class="card-subtitle">Uploaded {{ video.uploaded_at|fmt_dt_long }}</div>
+            </div>
+            {% if video.status == 'ready' %}
+              <span class="badge badge-green"><i class="fas fa-check-circle"></i> Original</span>
+            {% elif video.status == 'flagged' %}
+              <span class="badge badge-red"><i class="fas fa-flag"></i> Flagged Copy</span>
+            {% else %}
+              <span class="badge badge-yellow"><i class="fas fa-spinner spin"></i> Processing</span>
+            {% endif %}
+          </div>
+
+          {% if video.description %}
+          <div style="background:var(--bg-2);border-radius:10px;padding:14px;margin-bottom:20px;font-size:14px;color:var(--text-muted);">
+            <i class="fas fa-quote-left" style="color:var(--text-dim);margin-right:6px;"></i>{{ video.description }}
+          </div>
+          {% endif %}
+
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;">
+            {% for label, val, icon, color in [
+              ('File Size', '%.1f MB'|format(video.file_size/1048576), 'fa-hdd', 'var(--accent)'),
+              ('Frames Sampled', (video.frame_count|string if video.frame_count else '—'), 'fa-film', 'var(--purple)'),
+              ('Duration', ('%.1fs'|format(video.duration) if video.duration else '—'), 'fa-clock', 'var(--green)'),
+            ] %}
+            <div style="background:var(--bg-2);border:1px solid var(--border);border-radius:12px;padding:16px;text-align:center;">
+              <div style="font-size:22px;margin-bottom:6px;color:{{ color }};"><i class="fas {{ icon }}"></i></div>
+              <div style="font-family:var(--font-head);font-size:18px;font-weight:700;color:var(--text);">{{ val }}</div>
+              <div style="font-size:12px;color:var(--text-muted);">{{ label }}</div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Feature vector -->
+        {% if video.feature_vector %}
+        <div class="card fade-in" style="margin-bottom:20px;">
+          <div class="card-header">
+            <div class="card-title"><i class="fas fa-brain" style="color:var(--purple);margin-right:8px;"></i>CNN Feature Vector</div>
+            <span class="tag">128-D</span>
+          </div>
+          <div style="background:var(--bg-2);border-radius:10px;padding:14px;overflow-x:auto;">
+            <div style="display:flex;flex-wrap:wrap;gap:4px;max-height:120px;overflow:hidden;" id="vecPreview">
+              {% set vec = video.feature_vector | from_json %}
+              {% for v in vec[:32] %}
+              <span style="font-family:var(--font-mono);font-size:10px;background:var(--bg-3);border:1px solid var(--border);border-radius:4px;padding:2px 5px;color:var(--text-muted);">{{ '%.4f'|format(v) }}</span>
+              {% endfor %}
+              <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-dim);padding:2px 5px;">+96 more…</span>
+            </div>
+          </div>
+          <div style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            {% if HE_AVAILABLE %}
+              <span style="display:inline-flex;align-items:center;gap:6px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.25);color:var(--green);font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;letter-spacing:0.4px;"><i class="fas fa-shield-alt"></i> TenSEAL CKKS — Real HE Active</span>
+            {% else %}
+              <span style="display:inline-flex;align-items:center;gap:6px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.25);color:var(--yellow);font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;letter-spacing:0.4px;"><i class="fas fa-exclamation-triangle"></i> HE Simulation (install tenseal for real HE)</span>
+            {% endif %}
+            {% if video.he_mode %}
+              <span class="mono" style="font-size:11px;color:var(--text-dim);">mode: {{ video.he_mode }}</span>
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Detection result -->
+        {% if log %}
+        <div class="card fade-in">
+          <div class="card-header">
+            <div class="card-title"><i class="fas fa-search" style="color:var(--accent);margin-right:8px;"></i>Detection Report</div>
+            <span class="text-muted" style="font-size:12px;">{{ log.detected_at|fmt_dt_mini }}</span>
+          </div>
+          {% if log.result == 'original' %}
+          <div style="background:var(--green-bg);border:1px solid rgba(16,185,129,0.2);border-radius:12px;padding:20px;display:flex;align-items:center;gap:16px;">
+            <div style="font-size:32px;color:var(--green);"><i class="fas fa-shield-check"></i></div>
+            <div>
+              <div style="font-family:var(--font-head);font-size:16px;font-weight:700;color:var(--green);">Verified Original</div>
+              <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">No matching content found in the database. This video is confirmed as an original.</div>
+            </div>
+          </div>
+          {% elif log.result == 'copy' %}
+          <div style="background:var(--red-bg);border:1px solid rgba(248,113,113,0.2);border-radius:12px;padding:20px;display:flex;align-items:center;gap:16px;margin-bottom:16px;">
+            <div style="font-size:32px;color:var(--red);"><i class="fas fa-exclamation-triangle"></i></div>
+            <div>
+              <div style="font-family:var(--font-head);font-size:16px;font-weight:700;color:var(--red);">Unauthorized Copy Detected</div>
+              <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">Similarity: <strong style="color:var(--red);">{{ '%.1f'|format(log.similarity_score * 100) }}%</strong> — {{ log.details }}</div>
+            </div>
+          </div>
+          {% if matched %}
+          <div style="background:var(--bg-2);border:1px solid var(--border);border-radius:12px;padding:16px;">
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.6px;">Matched Original Video</div>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div style="width:40px;height:40px;background:var(--accent-glow);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--accent);"><i class="fas fa-film"></i></div>
+              <div>
+                <div style="font-weight:600;color:var(--text);">{{ matched.original_name }}</div>
+                <div style="font-size:12px;color:var(--text-muted);">Owned by: <strong>{{ matched_owner.username if matched_owner else 'Unknown' }}</strong> · Uploaded {{ matched.uploaded_at|fmt_dt }}</div>
+              </div>
+            </div>
+          </div>
+          {% endif %}
+          {% elif log.result == 'self_reupload' %}
+          
+          <div style="background:var(--yellow-bg);border:1px solid rgba(251,191,36,0.2);border-radius:12px;padding:20px;display:flex;align-items:center;gap:16px;">
+            <div style="font-size:32px;color:var(--yellow);"><i class="fas fa-user-check"></i></div>
+            <div>
+              <div style="font-family:var(--font-head);font-size:16px;font-weight:700;color:var(--yellow);">Self Re-upload Detected</div>
+              <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">This matches your own previously uploaded content. Cleared automatically — not flagged as a copy.</div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Sidebar -->
+      <div>
+        <div class="card fade-in" style="margin-bottom:16px;">
+          <div class="card-title" style="margin-bottom:14px;">File Details</div>
+          {% for label, val in [
+            ('Filename', video.filename),
+            ('Original Name', video.original_name),
+            ('Uploader', user.username),
+            ('User ID', video.user_id|string),
+            ('Video ID', '#' + video.id|string),
+          ] %}
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;{% if not loop.last %}border-bottom:1px solid var(--border);{% endif %}">
+            <span style="font-size:12px;color:var(--text-muted);">{{ label }}</span>
+            <span style="font-size:13px;font-weight:600;color:var(--text);font-family:var(--font-mono);text-align:right;max-width:160px;overflow:hidden;text-overflow:ellipsis;">{{ val }}</span>
+          </div>
+          {% endfor %}
+        </div>
+
+        <div class="card fade-in" style="margin-bottom:16px;">
+          <div class="card-title" style="margin-bottom:14px;"><i class="fas fa-lock" style="color:var(--accent);margin-right:8px;"></i>Security Info</div>
+          <div style="font-size:13px;color:var(--text-muted);line-height:1.7;">
+            <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:10px;">
+                <i class="fas fa-check-circle" style="color:var(--green);margin-top:2px;"></i>
+                <span>
+                  {% if HE_AVAILABLE %}
+                    Feature vector encrypted with <strong style="color:var(--green);">TenSEAL CKKS</strong> (real homomorphic encryption)
+                  {% else %}
+                    Feature vector protected — <strong style="color:var(--yellow);">install tenseal</strong> for real HE
+                  {% endif %}
+                </span>
+              </div>
+            <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:10px;"><i class="fas fa-check-circle" style="color:var(--green);margin-top:2px;"></i><span>Original video never exposed to cloud comparison engine</span></div>
+            <div style="display:flex;align-items:flex-start;gap:8px;"><i class="fas fa-check-circle" style="color:var(--green);margin-top:2px;"></i><span>Uploader identity verified to prevent false positives</span></div>
+          </div>
+        </div>
+
+        <form method="POST" action="{{ url_for('delete_video', video_id=video.id) }}" onsubmit="return confirm('Permanently delete this video and all its detection data?')">
+          <button type="submit" class="btn btn-danger w-full" style="justify-content:center;"><i class="fas fa-trash"></i> Delete Video</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

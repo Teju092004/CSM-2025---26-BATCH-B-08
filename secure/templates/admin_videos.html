@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}All Videos — VCDS Admin{% endblock %}
+{% block content %}
+<div class="page-wrapper">
+  <div class="container content-area">
+    <div class="page-header">
+      <div class="page-header-row">
+        <div>
+          <h1>All Videos</h1>
+          <p>{{ videos|length }} video{{ 's' if videos|length != 1 }} in database</p>
+        </div>
+        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline btn-sm"><i class="fas fa-arrow-left"></i> Dashboard</a>
+      </div>
+    </div>
+
+    <!-- Filter tabs -->
+    <div class="tab-row" style="margin-bottom:20px;">
+      {% for status, label in [('all','All'), ('ready','Originals'), ('flagged','Flagged'), ('processing','Processing')] %}
+      <a href="{{ url_for('admin_videos', status=status) }}" class="tab-btn {{ 'active' if status_filter == status }}">{{ label }}</a>
+      {% endfor %}
+    </div>
+
+    <div class="card fade-in">
+      {% if videos %}
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>File Name</th>
+              <th>Uploader</th>
+              <th>Status</th>
+              <th>Size</th>
+              <th>Similarity</th>
+              <th>Uploaded</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for v in videos %}
+            <tr>
+              <td class="mono text-muted">{{ loop.index }}</td>
+              <td>
+                <div style="font-weight:600;font-size:14px;color:var(--text);">{{ v.original_name[:45] }}{% if v.original_name|length > 45 %}…{% endif %}</div>
+                <div style="font-size:11px;color:var(--text-dim);font-family:var(--font-mono);">ID #{{ v.id }}</div>
+              </td>
+              <td>
+                {% if v.owner_name %}
+                <div style="display:flex;align-items:center;gap:7px;">
+                  <div style="width:26px;height:26px;border-radius:7px;background:{{ v.owner_color or '#6C63FF' }};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;">{{ v.owner_name[0].upper() }}</div>
+                  <span style="font-size:13px;font-weight:500;">{{ v.owner_name }}</span>
+                </div>
+                {% else %}<span class="text-muted">—</span>{% endif %}
+              </td>
+              <td>
+                {% if v.status == 'ready' %}
+                  <span class="badge badge-green"><i class="fas fa-check-circle"></i> Original</span>
+                {% elif v.status == 'flagged' %}
+                  <span class="badge badge-red"><i class="fas fa-flag"></i> Flagged</span>
+                {% else %}
+                  <span class="badge badge-yellow"><i class="fas fa-spinner spin"></i> Processing</span>
+                {% endif %}
+              </td>
+              <td class="text-muted" style="font-size:13px;">{{ '%.1f'|format(v.file_size/1048576) }} MB</td>
+              <td>
+                {% if v.similarity_score %}
+                  <span class="mono {{ 'text-red' if v.similarity_score > 0.85 else 'text-yellow' }}">{{ '%.1f'|format(v.similarity_score * 100) }}%</span>
+                {% else %}<span class="text-muted">—</span>{% endif %}
+              </td>
+              <td style="font-size:13px;" class="text-muted">{{ v.uploaded_at|fmt_dt }}</td>
+              <td>
+                <form method="POST" action="{{ url_for('delete_video', video_id=v.id) }}" onsubmit="return confirm('Delete video #{{ v.id }}?')">
+                  <button type="submit" class="btn btn-danger btn-sm"><i class="fas fa-trash"></i></button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-icon"><i class="fas fa-film"></i></div>
+        <h3>No videos found</h3>
+        <p>No videos matching the selected filter.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

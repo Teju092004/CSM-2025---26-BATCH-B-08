@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — VCDS{% endblock %}
+{% block extra_head %}
+<style>
+  .welcome-banner { background: linear-gradient(135deg, rgba(79,156,249,0.1), rgba(167,139,250,0.07)); border: 1px solid rgba(79,156,249,0.15); border-radius: var(--radius-lg); padding: 24px 28px; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; flex-wrap: wrap; }
+  .welcome-left h2 { font-family: var(--font-head); font-size: 22px; font-weight: 800; margin-bottom: 4px; }
+  .welcome-left p { color: var(--text-muted); font-size: 14px; }
+  .tab-row { display: flex; gap: 4px; background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 4px; margin-bottom: 24px; width: fit-content; }
+  .tab-btn { padding: 8px 18px; border-radius: 9px; border: none; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; font-family: var(--font-body); }
+  .tab-btn.active { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+  .filter-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  .search-input { background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 9px 14px 9px 36px; color: var(--text); font-family: var(--font-body); font-size: 14px; width: 260px; transition: border-color 0.2s; }
+  .search-input:focus { outline: none; border-color: var(--accent); }
+  .search-input::placeholder { color: var(--text-dim); }
+  .search-wrap { position: relative; }
+  .search-wrap i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-dim); font-size: 13px; pointer-events: none; }
+  .filter-select { background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 9px 14px; color: var(--text); font-family: var(--font-body); font-size: 14px; cursor: pointer; }
+  .filter-select:focus { outline: none; border-color: var(--accent); }
+  .video-filename { font-weight: 600; color: var(--text); font-size: 14px; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-wrapper">
+  <div class="container content-area">
+    <!-- Welcome Banner -->
+    <div class="welcome-banner fade-in">
+      <div class="welcome-left">
+        <h2>👋 Welcome back, {{ user.username }}</h2>
+        <p>Your content protection dashboard — {{ stats.total }} video{{ 's' if stats.total != 1 }} indexed.</p>
+      </div>
+      <a href="{{ url_for('upload_video') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Upload Video</a>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid fade-in">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:var(--accent-glow);color:var(--accent);"><i class="fas fa-film"></i></div>
+        <div class="stat-info">
+          <div class="stat-value" style="color:var(--accent);">{{ stats.total }}</div>
+          <div class="stat-label">Total Videos</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:var(--green-bg);color:var(--green);"><i class="fas fa-shield-check"></i></div>
+        <div class="stat-info">
+          <div class="stat-value" style="color:var(--green);">{{ stats.originals }}</div>
+          <div class="stat-label">Originals</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:var(--red-bg);color:var(--red);"><i class="fas fa-exclamation-triangle"></i></div>
+        <div class="stat-info">
+          <div class="stat-value" style="color:var(--red);">{{ stats.flagged }}</div>
+          <div class="stat-label">Flagged Copies</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:var(--yellow-bg);color:var(--yellow);"><i class="fas fa-spinner"></i></div>
+        <div class="stat-info">
+          <div class="stat-value" style="color:var(--yellow);">{{ stats.processing }}</div>
+          <div class="stat-label">Processing</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Videos -->
+    <div class="card fade-in">
+      <div class="card-header">
+        <div>
+          <div class="card-title">My Videos</div>
+          <div class="card-subtitle">All uploaded content with detection results</div>
+        </div>
+      </div>
+      <div class="filter-bar">
+        <div class="search-wrap">
+          <i class="fas fa-search"></i>
+          <input type="text" class="search-input" placeholder="Search videos..." id="searchBox" oninput="filterVideos()"/>
+        </div>
+        <select class="filter-select" id="statusFilter" onchange="filterVideos()">
+          <option value="">All Status</option>
+          <option value="ready">Original</option>
+          <option value="flagged">Flagged</option>
+          <option value="processing">Processing</option>
+        </select>
+      </div>
+
+      {% if videos %}
+      <div class="table-wrapper">
+        <table id="videoTable">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>File Name</th>
+              <th>Status</th>
+              <th>Size</th>
+              <th>Frames</th>
+              <th>Similarity</th>
+              <th>Uploaded</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for video in videos %}
+            <tr class="video-row" data-name="{{ video.original_name.lower() }}" data-status="{{ video.status }}">
+              <td class="text-muted mono">{{ loop.index }}</td>
+              <td>
+                <div class="video-filename">{{ video.original_name[:40] }}{% if video.original_name|length > 40 %}…{% endif %}</div>
+                {% if video.description %}<div class="text-muted" style="font-size:12px;margin-top:2px;">{{ video.description[:60] }}</div>{% endif %}
+              </td>
+              <td>
+              {% if video.status == 'ready' %}
+                <span class="badge badge-green">Original</span>
+
+              {% elif video.status == 'flagged' %}
+                <span class="badge badge-red">Flagged</span>
+
+              {% elif video.status == 'self_reupload' %}
+                <span class="badge badge-yellow">Self Reupload</span>
+
+              {% else %}
+                <span class="badge badge-yellow">Processing</span>
+              {% endif %}
+              </td>
+              <td class="text-muted">{{ "%.1f"|format(video.file_size / 1048576) }} MB</td>
+              <td class="text-muted">{{ video.frame_count or '—' }}</td>
+              <td>
+                {% if video.similarity_score %}
+                  <span class="mono {{ 'text-red' if video.similarity_score > 0.85 else 'text-yellow' }}">{{ "%.2f"|format(video.similarity_score * 100) }}%</span>
+                {% else %}
+                  <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+              <td class="text-muted">{{ video.uploaded_at|fmt_dt }}</td>
+              <td>
+                <div style="display:flex;gap:6px;">
+                  <a href="{{ url_for('video_detail', video_id=video.id) }}" class="btn btn-outline btn-sm" data-tip="View Details"><i class="fas fa-eye"></i></a>
+                  <form method="POST" action="{{ url_for('delete_video', video_id=video.id) }}" onsubmit="return confirm('Delete this video?')">
+                    <button type="submit" class="btn btn-danger btn-sm" data-tip="Delete"><i class="fas fa-trash"></i></button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-icon"><i class="fas fa-film"></i></div>
+        <h3>No videos yet</h3>
+        <p>Upload your first video to start detecting unauthorized copies.</p>
+        <a href="{{ url_for('upload_video') }}" class="btn btn-primary"><i class="fas fa-upload"></i> Upload Now</a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  function filterVideos() {
+    const q = document.getElementById('searchBox').value.toLowerCase();
+    const st = document.getElementById('statusFilter').value;
+    document.querySelectorAll('.video-row').forEach(row => {
+      const name = row.dataset.name;
+      const status = row.dataset.status;
+      const matchName = !q || name.includes(q);
+      const matchStatus = !st || status === st;
+      row.style.display = matchName && matchStatus ? '' : 'none';
+    });
+  }
+</script>
+{% endblock %}

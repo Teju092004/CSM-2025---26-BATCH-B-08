@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Sign In — VCDS{% endblock %}
+{% block extra_head %}
+<style>
+  .auth-page { min-height: calc(100vh - 64px); display: flex; align-items: center; justify-content: center; padding: 40px 24px; position: relative; overflow: hidden; }
+  .auth-bg { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 60% at 30% 40%, rgba(79,156,249,0.07), transparent), radial-gradient(ellipse 50% 40% at 80% 70%, rgba(167,139,250,0.06), transparent); }
+  .auth-box { position: relative; z-index: 1; width: 100%; max-width: 440px; }
+  .auth-card { background: var(--card); border: 1px solid var(--border); border-radius: 24px; padding: 40px; box-shadow: 0 20px 60px rgba(0,0,0,0.4); }
+  .auth-header { text-align: center; margin-bottom: 32px; }
+  .auth-logo { width: 56px; height: 56px; background: linear-gradient(135deg, var(--accent), var(--purple)); border-radius: 16px; display: flex; align-items: center; justify-content: center; font-family: var(--font-head); font-weight: 800; font-size: 20px; color: #fff; margin: 0 auto 18px; }
+  .auth-title { font-family: var(--font-head); font-size: 24px; font-weight: 800; margin-bottom: 6px; }
+  .auth-subtitle { font-size: 14px; color: var(--text-muted); }
+  .auth-footer { text-align: center; margin-top: 24px; font-size: 14px; color: var(--text-muted); }
+  .auth-footer a { color: var(--accent); font-weight: 600; }
+  .auth-divider { display: flex; align-items: center; gap: 12px; margin: 20px 0; }
+  .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .auth-divider span { font-size: 12px; color: var(--text-dim); }
+  .admin-hint { background: rgba(167,139,250,0.08); border: 1px solid rgba(167,139,250,0.2); border-radius: 10px; padding: 12px 14px; font-size: 12px; color: var(--text-muted); margin-top: 16px; }
+  .admin-hint strong { color: var(--purple); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-wrapper">
+  <div class="auth-page">
+    <div class="auth-bg"></div>
+    <div class="auth-box fade-in">
+      <div class="auth-card">
+        <div class="auth-header">
+          <div class="auth-logo">VC</div>
+          <h1 class="auth-title">Welcome back</h1>
+          <p class="auth-subtitle">Sign in to your VCDS account</p>
+        </div>
+        <form method="POST" action="{{ url_for('login') }}">
+          <div class="form-group">
+            <label class="form-label">Username or Email</label>
+            <div class="input-icon">
+              <i class="fas fa-user"></i>
+              <input type="text" name="identifier" class="form-control" placeholder="Enter username or email" required autocomplete="username"/>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="display:flex;justify-content:space-between;">
+              Password <a href="#" style="font-size:12px;font-weight:400;">Forgot password?</a>
+            </label>
+            <div class="input-icon">
+              <i class="fas fa-lock"></i>
+              <input type="password" name="password" class="form-control" placeholder="Enter your password" required id="pwd"/>
+              <button type="button" onclick="togglePwd()" style="position:absolute;right:13px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-dim);font-size:14px;" id="eye"><i class="fas fa-eye"></i></button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary w-full" style="justify-content:center;margin-top:8px;">
+            <i class="fas fa-sign-in-alt"></i> Sign In
+          </button>
+        </form>
+        <div class="admin-hint">
+          <strong><i class="fas fa-shield-alt"></i> Admin Access:</strong> username <strong>admin</strong> / password <strong>admin123</strong>
+        </div>
+      </div>
+      <div class="auth-footer">
+        Don't have an account? <a href="{{ url_for('register') }}">Create one free</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  function togglePwd() {
+    const p = document.getElementById('pwd');
+    const e = document.getElementById('eye').querySelector('i');
+    if (p.type === 'password') { p.type = 'text'; e.className = 'fas fa-eye-slash'; }
+    else { p.type = 'password'; e.className = 'fas fa-eye'; }
+  }
+</script>
+{% endblock %}

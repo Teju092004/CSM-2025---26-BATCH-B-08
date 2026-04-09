@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Detection Logs — VCDS Admin{% endblock %}
+{% block content %}
+<div class="page-wrapper">
+  <div class="container content-area">
+    <div class="page-header">
+      <div class="page-header-row">
+        <div>
+          <h1>Detection Logs</h1>
+          <p>{{ logs|length }} detection event{{ 's' if logs|length != 1 }} recorded</p>
+        </div>
+        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline btn-sm"><i class="fas fa-arrow-left"></i> Dashboard</a>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="stats-grid fade-in" style="margin-bottom:24px;">
+      {% set orig = logs|selectattr('result','equalto','original')|list|length %}
+      {% set copies = logs|selectattr('result','equalto','copy')|list|length %}
+      {% set self_re = logs|selectattr('result','equalto','self_reupload')|list|length %}
+      <div class="stat-card">
+        <div class="stat-icon" style="background:var(--accent-glow);color:var(--accent);"><i class="fas fa-list"></i></div>
+        <div class="stat-info"><div class="stat-value" style="color:var(--accent);">{{ logs|length }}</div><div class="stat-label">Total Events</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:var(--green-bg);color:var(--green);"><i class="fas fa-shield-check"></i></div>
+        <div class="stat-info"><div class="stat-value" style="color:var(--green);">{{ orig }}</div><div class="stat-label">Originals Verified</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:var(--red-bg);color:var(--red);"><i class="fas fa-flag"></i></div>
+        <div class="stat-info"><div class="stat-value" style="color:var(--red);">{{ copies }}</div><div class="stat-label">Copies Flagged</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:var(--yellow-bg);color:var(--yellow);"><i class="fas fa-user-check"></i></div>
+        <div class="stat-info"><div class="stat-value" style="color:var(--yellow);">{{ self_re }}</div><div class="stat-label">Self Re-uploads</div></div>
+      </div>
+    </div>
+
+    <div class="card fade-in">
+      {% if logs %}
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Video ID</th>
+              <th>Result</th>
+              <th>Similarity Score</th>
+              <th>Matched Video</th>
+              <th>Details</th>
+              <th>HE Mode</th>
+              <th>Detected At</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in logs %}
+            <tr>
+              <td class="mono text-muted">{{ loop.index }}</td>
+              <td><span class="mono" style="color:var(--accent);">#{{ log.video_id }}</span></td>
+              <td>
+                {% if log.result == 'original' %}
+                  <span class="badge badge-green">Original</span>
+                {% elif log.result == 'copy' %}
+                  <span class="badge badge-red">Copy Detected</span>
+                {% elif log.result == 'self_reupload' %}
+                  <span class="badge badge-yellow">Self Re-upload</span>
+                {% else %}
+                  <span class="badge">{{ log.result }}</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if log.similarity_score %}
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span class="mono {{ 'text-red' if log.similarity_score > 0.85 else 'text-yellow' if log.similarity_score > 0.6 else '' }}">{{ '%.4f'|format(log.similarity_score) }}</span>
+                  <div style="flex:1;min-width:60px;max-width:100px;">
+                    <div class="progress"><div class="progress-bar" style="width:{{ (log.similarity_score * 100)|int }}%;background:{{ 'var(--red)' if log.similarity_score > 0.85 else 'var(--yellow)' }};"></div></div>
+                  </div>
+                </div>
+                {% else %}<span class="text-muted">—</span>{% endif %}
+              </td>
+              <td>
+                {% if log.matched_video_id %}
+                  <span class="mono" style="color:var(--purple);">#{{ log.matched_video_id }}</span>
+                {% else %}<span class="text-muted">—</span>{% endif %}
+              </td>
+              <td style="font-size:12px;max-width:220px;">{{ log.details[:80] }}</td>
+              <td>
+                {% if log.he_mode == 'tenseal' %}
+                  <span class="badge badge-green" style="font-size:9px;"><i class="fas fa-shield-alt"></i> TenSEAL</span>
+                {% else %}
+                  <span class="badge badge-yellow" style="font-size:9px;"><i class="fas fa-flask"></i> Simulation</span>
+                {% endif %}
+              </td>
+              <td style="font-size:12px;" class="text-muted">{{ log.detected_at|fmt_dt_mini }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-icon"><i class="fas fa-search"></i></div>
+        <h3>No detection events yet</h3>
+        <p>Events are recorded here whenever a video is analyzed for copy detection.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

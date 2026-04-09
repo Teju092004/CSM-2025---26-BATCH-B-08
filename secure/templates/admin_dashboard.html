@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — VCDS{% endblock %}
+{% block extra_head %}
+<style>
+  .admin-welcome { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:28px; }
+  .admin-welcome h1 { font-family:var(--font-head);font-size:24px;font-weight:800; }
+  .admin-welcome p { color:var(--text-muted);font-size:14px;margin-top:4px; }
+  .admin-badge { display:inline-flex;align-items:center;gap:6px;background:rgba(167,139,250,0.1);border:1px solid rgba(167,139,250,0.2);border-radius:8px;padding:4px 12px;font-size:12px;font-weight:700;color:var(--purple);text-transform:uppercase;letter-spacing:0.5px; }
+  .copy-rate-bar { margin-top:8px; }
+  .inline-avatar { width:28px;height:28px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-wrapper">
+  <div class="container content-area">
+    <!-- Header -->
+    <div class="admin-welcome">
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+          <h1>Admin Dashboard</h1>
+          <span class="admin-badge"><i class="fas fa-shield-alt"></i> Admin</span>
+        </div>
+        <p>Platform overview and management console for VCDS.</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="{{ url_for('admin_users') }}" class="btn btn-outline btn-sm"><i class="fas fa-users"></i> Manage Users</a>
+        <a href="{{ url_for('admin_videos') }}" class="btn btn-outline btn-sm"><i class="fas fa-film"></i> All Videos</a>
+        <a href="{{ url_for('admin_logs') }}" class="btn btn-outline btn-sm"><i class="fas fa-list"></i> Detection Logs</a>
+        <form method="POST" action="{{ url_for('admin_reindex') }}" style="display:inline;" onsubmit="return confirm('Re-index all legacy videos? This fixes old-format encrypted vectors.')">
+          <button type="submit" class="btn btn-outline btn-sm" style="border-color:rgba(167,139,250,0.3);color:var(--purple);" title="Fix old-format encrypted vectors in DB">
+            <i class="fas fa-sync-alt"></i> Re-index DB
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid fade-in">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(79,156,249,0.1);color:var(--accent);"><i class="fas fa-users"></i></div>
+        <div class="stat-info">
+          <div class="stat-value" style="color:var(--accent);">{{ total_users }}</div>
+          <div class="stat-label">Registered Users</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(167,139,250,0.1);color:var(--purple);"><i class="fas fa-film"></i></div>
+        <div class="stat-info">
+          <div class="stat-value" style="color:var(--purple);">{{ total_videos }}</div>
+          <div class="stat-label">Total Videos</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:var(--green-bg);color:var(--green);"><i class="fas fa-shield-check"></i></div>
+        <div class="stat-info">
+          <div class="stat-value" style="color:var(--green);">{{ originals }}</div>
+          <div class="stat-label">Verified Originals</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:var(--red-bg);color:var(--red);"><i class="fas fa-flag"></i></div>
+        <div class="stat-info">
+          <div class="stat-value" style="color:var(--red);">{{ flagged }}</div>
+          <div class="stat-label">Copies Flagged</div>
+          <div class="copy-rate-bar">
+            <div class="progress"><div class="progress-bar" style="width:{{ copy_rate }}%;background:var(--red);"></div></div>
+            <div style="font-size:10px;color:var(--text-dim);margin-top:2px;">{{ copy_rate }}% of all videos</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;">
+      <!-- Recent Users -->
+      <div class="card fade-in">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Recent Users</div>
+            <div class="card-subtitle">Latest registrations</div>
+          </div>
+          <a href="{{ url_for('admin_users') }}" class="btn btn-outline btn-sm">View all</a>
+        </div>
+        {% if recent_users %}
+        <div>
+          {% for u in recent_users %}
+          <div style="display:flex;align-items:center;gap:12px;padding:10px 0;{% if not loop.last %}border-bottom:1px solid var(--border);{% endif %}">
+            <div class="inline-avatar" style="background:{{ u.avatar_color }};">{{ u.username[0].upper() }}</div>
+            <div style="flex:1;">
+              <div style="font-weight:600;font-size:14px;">{{ u.username }}</div>
+              <div style="font-size:12px;color:var(--text-muted);">{{ u.email }}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:11px;color:var(--text-muted);">{{ u.created_at|fmt_dt_short }}</div>
+              <span class="badge {% if u.is_active %}badge-green{% else %}badge-red{% endif %}" style="font-size:9px;">{{ 'Active' if u.is_active else 'Disabled' }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state" style="padding:30px;">
+          <p>No users yet.</p>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Recent Videos -->
+      <div class="card fade-in">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Recent Uploads</div>
+            <div class="card-subtitle">Latest video activity</div>
+          </div>
+          <a href="{{ url_for('admin_videos') }}" class="btn btn-outline btn-sm">View all</a>
+        </div>
+        {% if recent_videos %}
+        <div>
+          {% for v in recent_videos %}
+          <div style="display:flex;align-items:center;gap:12px;padding:10px 0;{% if not loop.last %}border-bottom:1px solid var(--border);{% endif %}">
+            <div style="width:36px;height:36px;background:var(--bg-3);border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--text-dim);flex-shrink:0;"><i class="fas fa-film"></i></div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ v.original_name }}</div>
+              <div style="font-size:11px;color:var(--text-muted);">by {{ v.owner_name if v.owner_name else '?' }}</div>
+            </div>
+            <div>
+              {% if v.status == 'ready' %}
+                <span class="badge badge-green" style="font-size:9px;">Original</span>
+              {% elif v.status == 'flagged' %}
+                <span class="badge badge-red" style="font-size:9px;">Flagged</span>
+              {% else %}
+                <span class="badge badge-yellow" style="font-size:9px;">Processing</span>
+              {% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state" style="padding:30px;"><p>No videos yet.</p></div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Recent Detection Logs -->
+    <div class="card fade-in" style="margin-top:24px;">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Recent Detection Activity</div>
+          <div class="card-subtitle">Latest copy detection events</div>
+        </div>
+        <a href="{{ url_for('admin_logs') }}" class="btn btn-outline btn-sm">Full Log</a>
+      </div>
+      {% if recent_logs %}
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Video ID</th>
+              <th>Result</th>
+              <th>Similarity</th>
+              <th>Matched ID</th>
+              <th>Details</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in recent_logs %}
+            <tr>
+              <td><span class="mono">#{{ log.video_id }}</span></td>
+              <td>
+                {% if log.result == 'original' %}
+                  <span class="badge badge-green">Original</span>
+                {% elif log.result == 'copy' %}
+                  <span class="badge badge-red">Copy</span>
+                {% elif log.result == 'self_reupload' %}
+                  <span class="badge badge-yellow">Self Re-upload</span>
+                {% endif %}
+              </td>
+              <td><span class="mono">{{ '%.2f'|format(log.similarity_score * 100) if log.similarity_score else '—' }}%</span></td>
+              <td><span class="mono">{{ '#'+log.matched_video_id|string if log.matched_video_id else '—' }}</span></td>
+              <td style="font-size:12px;">{{ log.details[:60] }}</td>
+              <td style="font-size:12px;">{{ log.detected_at|fmt_dt_mini }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state" style="padding:30px;"><p>No detection events yet.</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
